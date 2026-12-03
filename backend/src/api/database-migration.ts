@@ -7,7 +7,7 @@ import cpfpRepository from '../repositories/CpfpRepository';
 import { RowDataPacket } from 'mysql2';
 
 class DatabaseMigration {
-  private static currentVersion = 114;
+  private static currentVersion = 115;
   private queryTimeout = 3600_000;
   private statisticsAddedIndexed = false;
   private uniqueLogs: string[] = [];
@@ -1276,6 +1276,16 @@ class DatabaseMigration {
         }
       }
       await this.updateToSchemaVersion(114);
+    }
+
+    // reindex Goggles flags for mined block templates from the first known post-quantum transaction
+    // (mainnet 945090: QSB, testnet4 161350: PQB)
+    if (databaseSchemaVersion < 115) {
+      const firstPostQuantumHeight = { mainnet: 945090, testnet4: 161350 }[config.MEMPOOL.NETWORK];
+      if (firstPostQuantumHeight) {
+        await this.$executeQuery(`UPDATE blocks_summaries SET version = 0 WHERE height >= ${firstPostQuantumHeight};`);
+      }
+      await this.updateToSchemaVersion(115);
     }
   }
 
