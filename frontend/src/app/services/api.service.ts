@@ -10,6 +10,7 @@ import { StorageService } from '@app/services/storage.service';
 import { WebsocketResponse } from '@interfaces/websocket.interface';
 import { TxAuditStatus } from '@components/transaction/transaction.component';
 import { MinersService } from '@app/services/miners.service';
+import type { KeyExposureHistory, KeyExposureP2pkOutput, KeyExposureP2pkOutputs, KeyExposureSummary } from '@interfaces/key-exposure.interface';
 
 @Injectable({
   providedIn: 'root'
@@ -80,6 +81,24 @@ export class ApiService {
 
   list2HStatistics$(): Observable<OptimizedMempoolStats[]> {
     return this.httpClient.get<OptimizedMempoolStats[]>(this.apiBaseUrl + this.apiBasePath + '/api/v1/statistics/2h');
+  }
+
+  getKeyExposureSummary$(): Observable<KeyExposureSummary> {
+    return this.httpClient.get<KeyExposureSummary>(this.apiBaseUrl + '/api/v1/key-exposure/summary');
+  }
+
+  getKeyExposureHistory$(): Observable<KeyExposureHistory> {
+    return this.httpClient.get<KeyExposureHistory>(this.apiBaseUrl + '/api/v1/key-exposure/exposure');
+  }
+
+  getKeyExposureP2pkOutputs$(minValue: number): Observable<KeyExposureP2pkOutputs> {
+    return this.httpClient.get<KeyExposureP2pkOutputs>(this.apiBaseUrl + '/api/v1/key-exposure/p2pk-outputs', {
+      params: { minValue },
+    });
+  }
+
+  getKeyExposureP2pkOutput$(index: number): Observable<KeyExposureP2pkOutput> {
+    return this.httpClient.get<KeyExposureP2pkOutput>(this.apiBaseUrl + '/api/v1/key-exposure/p2pk-outputs/' + index);
   }
 
   list24HStatistics$(): Observable<OptimizedMempoolStats[]> {

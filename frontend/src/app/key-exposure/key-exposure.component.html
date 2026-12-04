@@ -1,0 +1,403 @@
+<div class="container-xl key-exposure">
+  @let snapshot = summary();
+  @let history = exposure();
+  @let outputs = scatter();
+  @let selected = detail();
+
+  <header class="page-heading text-center">
+    <h1>{{ title }}</h1>
+    <p>{{ description }}</p>
+  </header>
+
+  <div class="row row-cols-1 row-cols-md-2">
+    <div class="col col-md-12">
+      <h2 id="key-exposure-summary-heading" class="main-title" i18n="@@pubkey.unspent-by-key-exposure">Unspent bitcoin by key exposure</h2>
+      <section class="card" aria-labelledby="key-exposure-summary-heading">
+        <div class="card-body summary-widget">
+          @if (snapshot.status === 'ready') {
+            @let supply = snapshot.data.utxoValue;
+            <div class="exposure-bar" aria-hidden="true">
+              @for (group of groups(); track group.label) {
+                <span [style.width.%]="supply ? 100 * group.value / supply : 0" [style.background-color]="group.color"></span>
+              }
+            </div>
+            <div class="summary-items">
+              @for (group of groups(); track group.label) {
+                <div>
+                  <div class="summary-name" tabindex="0" [ngbTooltip]="group.definition" triggers="hover focus" container="body">
+                    <span class="swatch" [style.background-color]="group.color"></span>{{ group.label }}
+                  </div>
+                  <div class="summary-value" i18n="@@pubkey.summary-btc">{{ format.btcNumber(group.value) }} <span class="symbol">BTC</span></div>
+                  <div class="muted" i18n="@@pubkey.key-source-share">{{ format.percent(group.value, supply) }} of unspent BTC</div>
+                </div>
+              }
+            </div>
+          } @else if (snapshot.status === 'loading') {
+            <div role="status" aria-label="Loading public key exposure data" i18n-aria-label="key-exposure.loading-data">
+              <div class="skeleton-loader summary-bar-placeholder"></div>
+              <div class="summary-items mt-3" aria-hidden="true">
+                @for (item of [1, 2, 3, 4, 5]; track item) {
+                  <div>
+                    <div class="skeleton-loader w-75"></div>
+                    <div class="skeleton-loader w-50"></div>
+                    <div class="skeleton-loader w-75"></div>
+                  </div>
+                }
+              </div>
+            </div>
+          } @else {
+            <ng-container [ngTemplateOutlet]="requestStatus" [ngTemplateOutletContext]="{ $implicit: snapshot }"></ng-container>
+          }
+        </div>
+      </section>
+    </div>
+
+    <div class="col col-md-12">
+      <section class="card" aria-labelledby="key-exposure-history-heading">
+        <div class="card-body">
+          <div class="card-heading">
+            <div class="chart-title">
+              <h2 id="key-exposure-history-heading" class="card-title" i18n="key-exposure.exposure-history">Key exposure over time</h2>
+              @if (history.status === 'ready') {
+                <button type="button" class="btn btn-sm p-0 ps-2" (click)="saveExposure()" aria-label="Download chart" i18n-aria-label="key-exposure.download-history">
+                  <fa-icon [icon]="['fas', 'download']" [fixedWidth]="true"></fa-icon>
+                </button>
+              }
+            </div>
+            @if (history.status === 'ready') {
+              <div class="controls">
+                <form class="formRadioGroup">
+                  <div class="btn-group" role="group" aria-label="Timespan" i18n-aria-label="key-exposure.timespan">
+                    @for (window of windows; track window.span) {
+                      <input type="radio" class="btn-check" name="key-exposure-timespan" [id]="'key-exposure-' + window.span"
+                        [checked]="exposureWindow().span === window.span" (change)="setTimespan(window.span)">
+                      <label class="btn btn-primary btn-sm" [for]="'key-exposure-' + window.span">{{ window.label }}</label>
+                    }
+                  </div>
+                </form>
+                <form class="formRadioGroup">
+                  <div class="btn-group" role="group" aria-label="Value unit" i18n-aria-label="key-exposure.value-unit">
+                    <input type="radio" class="btn-check" id="key-exposure-btc" name="key-exposure-unit" [checked]="unit() === 'btc'" (change)="unit.set('btc')">
+                    <label class="btn btn-primary btn-sm" for="key-exposure-btc" i18n="key-exposure.btc">BTC</label>
+                    <input type="radio" class="btn-check" id="key-exposure-percent" name="key-exposure-unit" [checked]="unit() === 'percent'" (change)="unit.set('percent')">
+                    <label class="btn btn-primary btn-sm" for="key-exposure-percent" i18n="key-exposure.percent-of-unspent-btc">% of unspent BTC</label>
+                  </div>
+                </form>
+                @if (history.data.hiddenValue) {
+                  <div class="form-check mb-0">
+                    <input type="checkbox" class="form-check-input" id="key-exposure-history-hidden" #historyHidden (change)="includeHistoryHidden.set(historyHidden.checked)">
+                    <label class="form-check-label" for="key-exposure-history-hidden" i18n="@@pubkey.show-hidden-until-spent">Also show exposed when broadcast</label>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+          @if (history.status === 'ready') {
+            @if (isBrowser) {
+              <div class="chart exposure-chart" echarts [initOpts]="exposureInitOptions" [options]="exposureBaseOptions"
+                [merge]="exposureOptions()" (chartInit)="exposureInstance = $event"></div>
+            }
+          } @else {
+            <ng-container [ngTemplateOutlet]="requestStatus" [ngTemplateOutletContext]="{ $implicit: history, chartClass: 'exposure-chart' }"></ng-container>
+          }
+        </div>
+      </section>
+    </div>
+
+    @if (snapshot.status !== 'error') {
+      <div class="col col-md-12 breakdown-heading">
+        @if (snapshot.status === 'ready') {
+          <div class="widget-toggler breakdown-filter" role="group" aria-label="Breakdown filter" i18n-aria-label="@@pubkey.breakdown-filter">
+            <button type="button" class="toggler-option" [class.inactive]="!breakdownExposedOnly()"
+              [attr.aria-pressed]="!breakdownExposedOnly()" (click)="breakdownExposedOnly.set(false)"><small i18n="@@pubkey.breakdown-all">all</small></button>
+            <span aria-hidden="true"> | </span>
+            <button type="button" class="toggler-option" [class.inactive]="breakdownExposedOnly()"
+              [attr.aria-pressed]="breakdownExposedOnly()" (click)="breakdownExposedOnly.set(true)"><small i18n="@@pubkey.breakdown-exposed">exposed</small></button>
+          </div>
+        }
+        <h2 id="key-exposure-breakdown-heading" class="main-title" i18n="@@pubkey.breakdown-by-script">Breakdown by script type</h2>
+        @if (snapshot.status === 'ready') {
+          <div class="widget-toggler" role="group" aria-label="Breakdown unit" i18n-aria-label="@@pubkey.breakdown-chart-unit">
+            <button type="button" class="toggler-option" [class.inactive]="breakdownUnit() === 'value'"
+              [attr.aria-pressed]="breakdownUnit() === 'value'" (click)="breakdownUnit.set('value')"><small i18n="@@pubkey.breakdown-btc">BTC</small></button>
+            <span aria-hidden="true"> | </span>
+            <button type="button" class="toggler-option" [class.inactive]="breakdownUnit() === 'outputs'"
+              [attr.aria-pressed]="breakdownUnit() === 'outputs'" (click)="breakdownUnit.set('outputs')"><small i18n="@@pubkey.breakdown-outputs">Outputs</small></button>
+          </div>
+        }
+      </div>
+
+      <div class="col col-md-12 col-lg-6">
+        <section class="card h-100" aria-label="Breakdown chart" i18n-aria-label="@@pubkey.breakdown-chart">
+          <div class="card-body breakdown-plot">
+            @if (snapshot.status === 'ready' && isBrowser) {
+              <button type="button" class="btn btn-sm p-0 breakdown-download" (click)="saveChart(breakdownInstance, 'breakdown')" aria-label="Download breakdown chart" i18n-aria-label="key-exposure.download-breakdown">
+                <fa-icon [icon]="['fas', 'download']" [fixedWidth]="true"></fa-icon>
+              </button>
+              <div class="chart breakdown-chart" echarts [initOpts]="exposureInitOptions" [options]="breakdownOptions()"
+                (chartInit)="breakdownInstance = $event"></div>
+            } @else if (snapshot.status === 'loading') {
+              <ng-container [ngTemplateOutlet]="loadingChart" [ngTemplateOutletContext]="{ $implicit: 'breakdown-chart' }"></ng-container>
+            }
+          </div>
+        </section>
+      </div>
+
+      <div class="col col-md-12 col-lg-6">
+        <section class="card h-100" aria-labelledby="key-exposure-breakdown-heading">
+          <div class="card-body">
+            @if (snapshot.status === 'ready') {
+              <table class="table table-sm table-borderless breakdown mb-0">
+                <thead>
+                  <tr>
+                    <th scope="col" i18n="key-exposure.script-type">Script type</th>
+                    <th scope="col" class="number">
+                      @if (breakdownUnit() === 'value') {
+                        <ng-container i18n="@@pubkey.breakdown-btc">BTC</ng-container>
+                      } @else {
+                        <ng-container i18n="@@pubkey.breakdown-outputs">Outputs</ng-container>
+                      }
+                    </th>
+                  </tr>
+                </thead>
+                @for (group of breakdownGroups(); track group.label) {
+                  <tbody>
+                    <tr class="group-heading">
+                      <th [attr.scope]="group.rows.length ? 'rowgroup' : 'row'">
+                        {{ group.label }}
+                      </th>
+                      <td class="number">{{ breakdownUnit() === 'value' ? format.btcAmount(group.value) : format.count(group.outputs) }}</td>
+                    </tr>
+                    @for (row of group.rows; track row.label) {
+                      <tr class="script-row">
+                        <th scope="row"><span class="swatch" [style.background-color]="row.color"></span>{{ row.label }}</th>
+                        <td class="number">{{ breakdownUnit() === 'value' ? format.btcAmount(row.value) : format.count(row.outputs) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                }
+              </table>
+            } @else {
+              <ng-container [ngTemplateOutlet]="loadingChart" [ngTemplateOutletContext]="{ $implicit: 'breakdown-chart' }"></ng-container>
+            }
+          </div>
+        </section>
+      </div>
+    }
+
+    @let dormancyData = dormancy();
+    @if (dormancyData || snapshot.status === 'loading') {
+      <div class="col col-md-12 col-lg-6">
+        <section class="card h-100" aria-labelledby="key-exposure-dormancy-heading">
+          <div class="card-body">
+            <div class="card-heading bucket-heading">
+              <div class="chart-title">
+                <h2 id="key-exposure-dormancy-heading" class="card-title" i18n="key-exposure.dormancy">Dormancy</h2>
+                @if (dormancyData && isBrowser) {
+                  <button type="button" class="btn btn-sm p-0 ps-2" (click)="saveChart(dormancyInstance, 'dormancy')" aria-label="Download dormancy chart" i18n-aria-label="key-exposure.download-dormancy">
+                    <fa-icon [icon]="['fas', 'download']" [fixedWidth]="true"></fa-icon>
+                  </button>
+                }
+              </div>
+              @if (hasSpendDormancy()) {
+                <form class="formRadioGroup">
+                  <div class="btn-group" role="group" aria-label="Dormancy measure" i18n-aria-label="key-exposure.dormancy-measure">
+                    <input type="radio" class="btn-check" id="key-exposure-last-activity" name="key-exposure-dormancy" [checked]="!dormancyBySpend()" (change)="dormancyBySpend.set(false)">
+                    <label class="btn btn-primary btn-sm" for="key-exposure-last-activity" i18n="key-exposure.last-activity">Last activity</label>
+                    <input type="radio" class="btn-check" id="key-exposure-last-spend" name="key-exposure-dormancy" [checked]="dormancyBySpend()" (change)="dormancyBySpend.set(true)">
+                    <label class="btn btn-primary btn-sm" for="key-exposure-last-spend" i18n="key-exposure.last-spend">Last spend</label>
+                  </div>
+                </form>
+              }
+            </div>
+            @if (dormancyData) {
+              @if (isBrowser) {
+                <div class="chart bucket-chart" echarts [initOpts]="exposureInitOptions"
+                  [options]="dormancyOptions()" (chartInit)="dormancyInstance = $event"></div>
+              }
+              @if (dormancyData.fundedValue !== undefined) {
+                <p class="bucket-note muted" i18n="@@pubkey.funded-dormancy-btc-note">Excludes {{ format.btcNumber(dormancyData.fundedValue) }} BTC in addresses with no spend since funding.</p>
+              }
+            } @else {
+              <ng-container [ngTemplateOutlet]="loadingChart" [ngTemplateOutletContext]="{ $implicit: 'bucket-chart' }"></ng-container>
+            }
+          </div>
+        </section>
+      </div>
+    }
+    @if (perScript() || snapshot.status === 'loading') {
+      <div class="col col-md-12 col-lg-6">
+        <section class="card h-100" aria-labelledby="key-exposure-per-script-heading">
+          <div class="card-body">
+            <div class="card-heading bucket-heading">
+              <div class="chart-title">
+                <h2 id="key-exposure-per-script-heading" class="card-title" i18n="@@pubkey.balance-per-address">Balance per address</h2>
+                @if (perScript() && isBrowser) {
+                  <button type="button" class="btn btn-sm p-0 ps-2" (click)="saveChart(perScriptInstance, 'balance-per-address')" aria-label="Download balance per address chart" i18n-aria-label="@@pubkey.download-balance-per-address">
+                    <fa-icon [icon]="['fas', 'download']" [fixedWidth]="true"></fa-icon>
+                  </button>
+                }
+              </div>
+            </div>
+            @if (perScript()) {
+              @if (isBrowser) {
+                <div class="chart bucket-chart" echarts [initOpts]="exposureInitOptions" [options]="perScriptOptions()"
+                  (chartInit)="perScriptInstance = $event"></div>
+              }
+            } @else {
+              <ng-container [ngTemplateOutlet]="loadingChart" [ngTemplateOutletContext]="{ $implicit: 'bucket-chart' }"></ng-container>
+            }
+          </div>
+        </section>
+      </div>
+    }
+
+    <div class="col col-md-12">
+      <section #scatterPanel class="card scatter-panel" aria-labelledby="key-exposure-p2pk-heading">
+        <div class="card-body">
+          <div class="chart-title">
+            <h2 id="key-exposure-p2pk-heading" class="card-title" i18n="@@pubkey.p2pk-chart">P2PK outputs: block created vs spent</h2>
+            @if (outputs.status === 'ready' && outputs.data.plotted && isBrowser) {
+              <button type="button" class="btn btn-sm p-0 ps-2" (click)="saveChart(scatterInstance, 'p2pk-outputs', 'png')" aria-label="Download P2PK chart" i18n-aria-label="key-exposure.download-p2pk">
+                <fa-icon [icon]="['fas', 'download']" [fixedWidth]="true"></fa-icon>
+              </button>
+            }
+          </div>
+          <p class="scatter-subtitle" i18n="@@pubkey.scatter-description">Dot size reflects BTC value. The dashed line marks same-block spends. Select a dot to inspect.</p>
+          <div class="controls mb-2">
+            <label class="minimum">
+              <span i18n="key-exposure.minimum-output-value">Minimum output value</span>
+              <select class="form-select form-select-sm" #minimum (change)="setMinimum(+minimum.value)">
+                @for (option of minimumValues; track option.value) {
+                  <option [value]="option.value" [selected]="minValue() === option.value">{{ option.label }}</option>
+                }
+              </select>
+            </label>
+            <div class="form-check mb-0">
+              <input type="checkbox" class="form-check-input" id="key-exposure-reused" #reused (change)="highlightReused.set(reused.checked)">
+              <label class="form-check-label" for="key-exposure-reused" i18n="key-exposure.highlight-reused-keys">Highlight reused keys</label>
+            </div>
+            @if (outputs.status === 'ready' && outputs.data.plotted) {
+              @if (boxZoomAvailable) {
+                <form class="formRadioGroup">
+                  <div class="btn-group" role="group" aria-label="Chart zoom mode" i18n-aria-label="key-exposure.zoom-mode">
+                    <input type="radio" class="btn-check" id="key-exposure-box-zoom" name="key-exposure-zoom-mode" [checked]="boxZoom()" (change)="setBoxZoom(true)">
+                    <label class="btn btn-sm btn-primary" for="key-exposure-box-zoom" i18n="key-exposure.box-zoom">Box zoom</label>
+                    <input type="radio" class="btn-check" id="key-exposure-pan" name="key-exposure-zoom-mode" [checked]="!boxZoom()" (change)="setBoxZoom(false)">
+                    <label class="btn btn-sm btn-primary" for="key-exposure-pan" i18n="key-exposure.pan">Pan</label>
+                  </div>
+                </form>
+              }
+              <div class="btn-group" role="group" aria-label="Chart zoom controls" i18n-aria-label="key-exposure.zoom-controls">
+                <button type="button" class="btn btn-sm btn-secondary" [disabled]="!canZoomBack()" (click)="backZoom()" i18n="key-exposure.previous-zoom">Previous zoom</button>
+                <button type="button" class="btn btn-sm btn-secondary" [disabled]="!isZoomed()" (click)="resetZoom()" i18n="key-exposure.reset-zoom">Reset zoom</button>
+              </div>
+            }
+          </div>
+          @if (outputs.status === 'ready') {
+            @if (outputs.data.plotted) {
+              <div class="scatter-meta">
+                <span class="muted" i18n="@@pubkey.plotted-output-count">{{ format.count(outputs.data.plotted) }} of {{ format.count(outputs.data.historicalTotal) }} P2PK outputs plotted</span>
+              </div>
+              @if (isBrowser) {
+                <div class="chart scatter-chart" echarts [initOpts]="chartInitOptions" [options]="scatterOptions()"
+                  [merge]="scatterHighlights()" (chartInit)="initScatter($event)" (chartDataZoom)="recordZoom()"
+                  (chartClick)="selectPoint($event)"></div>
+              }
+              @if (selected) {
+                <div class="output-detail">
+                  <div class="card-heading mb-1">
+                    <h3 i18n="key-exposure.selected-p2pk-output">Selected P2PK output</h3>
+                    <button type="button" class="btn btn-sm btn-secondary" (click)="clearSelection()" i18n="key-exposure.clear-selection">Clear selection</button>
+                  </div>
+                  @if (selected.status === 'ready') {
+                    <dl class="detail-fields">
+                      <dt i18n="key-exposure.output-value">Value</dt>
+                      <dd>{{ format.outputBtc(selected.data.value) }}</dd>
+                      <dt i18n="key-exposure.output-type">Output type</dt>
+                      <dd>
+                        @if (selected.data.coinbase) {
+                          <span i18n="key-exposure.coinbase">Coinbase</span>
+                        } @else {
+                          <span i18n="key-exposure.non-coinbase">Non-coinbase</span>
+                        }
+                      </dd>
+                      <dt i18n="key-exposure.created-in">Created in</dt>
+                      <dd>
+                        <a [routerLink]="['/tx' | relativeUrl, selected.data.txid]" [fragment]="'vout=' + selected.data.vout">
+                          <app-truncate [text]="selected.data.txid" [lastChars]="8"></app-truncate>
+                        </a>
+                        <span class="detail-context muted" i18n="key-exposure.created-block-and-output">Block {{ format.count(selected.data.created) }}, output {{ format.count(selected.data.vout) }}</span>
+                      </dd>
+                      <dt i18n="key-exposure.spent-in">Spent in</dt>
+                      <dd>
+                        @if (selected.data.created === 0) {
+                          <span i18n="@@pubkey.genesis-output">Unspendable (genesis coinbase, omitted from chart)</span>
+                        } @else if (overwritten()) {
+                          <span i18n="key-exposure.bip30-overwrite">Overwritten by a duplicate coinbase at block {{ format.count(selected.data.spent) }} (BIP30)</span>
+                        } @else if (selected.data.spendTxid) {
+                          <a [routerLink]="['/tx' | relativeUrl, selected.data.spendTxid]">
+                            <app-truncate [text]="selected.data.spendTxid" [lastChars]="8"></app-truncate>
+                          </a>
+                          <span class="detail-context muted" i18n="key-exposure.spent-block">Block {{ format.count(selected.data.spent) }}</span>
+                        } @else {
+                          <span i18n="key-exposure.unspent">Unspent</span>
+                        }
+                      </dd>
+                      <dt i18n="key-exposure.public-key">Public key</dt>
+                      <dd>
+                        <code>{{ shortenPubkey(selected.data.pubkey) }}</code>
+                        <app-clipboard [button]="true" [text]="selected.data.pubkey"></app-clipboard>
+                      </dd>
+                      <dt i18n="key-exposure.outputs-sharing-key">P2PK outputs sharing this key</dt>
+                      <dd>{{ format.count(selected.data.keyOutputs) }}</dd>
+                    </dl>
+                  } @else {
+                    <ng-container [ngTemplateOutlet]="requestStatus" [ngTemplateOutletContext]="{ $implicit: selected }"></ng-container>
+                  }
+                </div>
+              }
+            } @else {
+              <p class="status" role="status" i18n="key-exposure.no-matching-outputs">No P2PK outputs match this minimum value. Choose a lower minimum.</p>
+            }
+          } @else {
+            <ng-container [ngTemplateOutlet]="requestStatus" [ngTemplateOutletContext]="{ $implicit: outputs, chartClass: 'scatter-chart' }"></ng-container>
+          }
+        </div>
+      </section>
+    </div>
+
+    <div class="col col-md-12">
+      <section class="card method" aria-labelledby="key-exposure-method-heading">
+        <div class="card-body">
+          <h2 id="key-exposure-method-heading" class="card-title" i18n="@@pubkey.how-measured">How this is measured</h2>
+          <ul class="mb-0 ps-3">
+            <li><a [routerLink]="['/docs/faq' | relativeUrl]" fragment="what-is-public-key-exposure" i18n="@@pubkey.why-it-matters">Why public key exposure matters</a></li>
+            <li><a [routerLink]="['/docs/faq' | relativeUrl]" fragment="how-is-key-exposure-classified" i18n="@@pubkey.classification-link">How outputs are classified</a></li>
+            <li><a [routerLink]="['/docs/faq' | relativeUrl]" fragment="how-are-key-exposure-totals-calculated" i18n="@@pubkey.totals-link">Totals, dormancy, and balance per address</a></li>
+            <li><a [routerLink]="['/docs/faq' | relativeUrl]" fragment="what-does-the-p2pk-chart-show" i18n="@@pubkey.p2pk-faq-link">What the P2PK chart shows</a></li>
+          </ul>
+          @if (snapshot.status === 'ready') {
+            <a class="snapshot d-inline-block mt-2" [routerLink]="['/block' | relativeUrl, snapshot.data.hash]" i18n="@@pubkey.dashboard-snapshot">Data as of block {{ format.count(snapshot.data.height) }}</a>
+          }
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<ng-template #loadingChart let-chartClass>
+  <div class="loadingGraphs" [class]="chartClass" role="status" aria-label="Loading public key exposure data" i18n-aria-label="key-exposure.loading-data">
+    <div class="spinner-border" aria-hidden="true"></div>
+  </div>
+</ng-template>
+
+<ng-template #requestStatus let-state let-chartClass="chartClass">
+  @if (state.status === 'loading') {
+    <ng-container [ngTemplateOutlet]="loadingChart" [ngTemplateOutletContext]="{ $implicit: chartClass }"></ng-container>
+  } @else if (state.scanPending) {
+    <p class="status" role="status" i18n="@@pubkey.scan-pending">Public key exposure data is not ready yet. Check back later.</p>
+  } @else {
+    <p class="status" role="status" i18n="@@pubkey.load-error">Could not load public key exposure data. Reload the page to try again.</p>
+  }
+</ng-template>
