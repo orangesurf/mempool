@@ -1,3 +1,5 @@
+import { KEY_EXPOSURE_DASHBOARD_NAME } from '@app/app.constants';
+
 const bitcoinNetworks = ['', 'testnet', 'testnet4', 'signet'];
 const liquidNetworks = ['liquid', 'liquidtestnet'];
 const lightningNetworks = ['', 'testnet', 'signet'];
@@ -13062,6 +13064,34 @@ export const faqData = [
     showConditions: bitcoinNetworks,
     fragment: 'how-can-i-share-or-verify-taproot-scripts',
     title: 'How can I share or verify Taproot scripts?',
+  },
+  {
+    type: 'endpoint',
+    category: 'advanced',
+    showConditions: bitcoinNetworks,
+    fragment: 'what-is-public-key-exposure',
+    title: $localize`:@@pubkey.faq-title:Why does the ${KEY_EXPOSURE_DASHBOARD_NAME}:DASHBOARD_NAME: track public keys?`,
+  },
+  {
+    type: 'endpoint',
+    category: 'advanced',
+    showConditions: bitcoinNetworks,
+    fragment: 'how-is-key-exposure-classified',
+    title: $localize`:@@pubkey.faq-classification-title:How does the ${KEY_EXPOSURE_DASHBOARD_NAME}:DASHBOARD_NAME: classify outputs?`,
+  },
+  {
+    type: 'endpoint',
+    category: 'advanced',
+    showConditions: bitcoinNetworks,
+    fragment: 'how-are-key-exposure-totals-calculated',
+    title: $localize`:@@pubkey.faq-calculation-title:How does the ${KEY_EXPOSURE_DASHBOARD_NAME}:DASHBOARD_NAME: calculate its totals?`,
+  },
+  {
+    type: 'endpoint',
+    category: 'advanced',
+    showConditions: bitcoinNetworks,
+    fragment: 'what-does-the-p2pk-chart-show',
+    title: $localize`:@@pubkey.faq-p2pk-title:What does the P2PK chart in the ${KEY_EXPOSURE_DASHBOARD_NAME}:DASHBOARD_NAME: show?`,
   },
   {
     type: 'category',

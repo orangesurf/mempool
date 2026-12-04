@@ -505,6 +505,34 @@
   </ul>
 </ng-template>
 
+<ng-template type="what-is-public-key-exposure">
+  <p i18n="@@pubkey.faq-definition">Some bitcoin outputs publish a spending public key at creation. Others keep the key behind a hash until a spend reveals it. That reveal can expose other outputs sharing the key.</p>
+  <p i18n="@@pubkey.faq-implications">Reusing keys across addresses links outputs and reduces privacy. A sufficiently capable future quantum computer or a classical break in secp256k1 could derive a private key from its public key. The dashboard measures on-chain key visibility. Estimating timelines and attack costs requires separate analysis.</p>
+</ng-template>
+
+<ng-template type="how-is-key-exposure-classified">
+  <ul i18n="@@pubkey.faq-classification-tiers">
+    <li><strong>Exposed by design</strong> includes P2PK, bare multisig, and Taproot because their outputs contain the public key or keys. Taproot always publishes an output key on chain, even if a script path uses a post-quantum lock.</li>
+    <li><strong>Exposed by address reuse</strong> includes P2PKH, P2WPKH, P2SH, and P2WSH when an earlier spend already revealed the key, including through another script type.</li>
+    <li><strong>Exposed when broadcast</strong> includes those same four types before a reveal. A spending transaction reveals the key or script when it enters the mempool. P2SH and P2WSH hide their scripts until spent, so their unrevealed outputs count here even if they hold a post-quantum lock. Some of these scripts use no key.</li>
+    <li><strong>Post-quantum locks</strong> are designed to resist quantum attacks even if their keys are known. The scan recognises locks such as PQB, QSB, Binohash, and PQSB by script pattern, either directly in the output or after a spend reveals a P2SH or P2WSH script.</li>
+    <li><strong>Unclassified</strong> covers script types outside the analysis, such as pay-to-anchor (P2A), future witness versions, and unknown scripts.</li>
+  </ul>
+  <p i18n="@@pubkey.faq-classification-reveals">The scan checks keys in spends, including wrapped P2WPKH and keys in redeem or witness scripts. A revealed key can also expose P2PKH (both encodings), P2WPKH (compressed key), and P2SH-P2WPKH sharing that key. Taproot’s tweaked output key counts only for Taproot. Scripts may have other spending conditions.</p>
+  <p i18n="@@pubkey.faq-classification-cross-type">The scan processes inputs before outputs, so change to a newly revealed address counts as exposed by address reuse from creation.</p>
+</ng-template>
+
+<ng-template type="how-are-key-exposure-totals-calculated">
+  <p i18n="@@pubkey.faq-totals">“% of unspent BTC” uses the value of all unspent outputs at the same block height, matching Bitcoin Core’s <code>gettxoutsetinfo</code>. The UTXO set excludes OP_RETURN, scripts over 10,000 bytes, the genesis output, and coinbases overwritten under BIP30. The summary splits that value among all five categories. The pie and table use the same script breakdown and switch together between BTC and output counts.</p>
+  <p i18n="@@pubkey.faq-dormancy">Dormancy and Balance per address cover outputs exposed by design or by address reuse. Last activity uses the latest receipt or spend. Last spend covers addresses that have spent during their current unspent period. A new receipt after a full spend starts a new period. A reveal elsewhere leaves both clocks unchanged. Ages use block header times, 365.25-day years, a minimum of zero, and inclusive bucket lower bounds.</p>
+  <p i18n="@@pubkey.faq-balance-grouping">Balance per address groups unspent balances by script, including bare multisig, and groups P2PK by serialized public key. Different addresses sharing a key are counted separately. A script with unspent outputs and zero balance goes in “Under 1”.</p>
+  <p i18n="@@pubkey.faq-api">Under <code>/api/v1/key-exposure/</code>, the dashboard reads <code>summary</code>, <code>exposure</code>, <code>p2pk-outputs</code> and <code>p2pk-outputs/:index</code>. Transaction pages post output scripts to <code>scripts</code>. Address pages read <code>address/:address</code>.</p>
+</ng-template>
+
+<ng-template type="what-does-the-p2pk-chart-show">
+  <p i18n="@@pubkey.faq-p2pk">Each dot shows a P2PK output’s creation height and spend height, or its unspent status. The chart omits the unspendable genesis output and plots BIP30-overwritten coinbases at the height that replaced them. Key reuse highlights and tooltip key counts use the outputs plotted at the selected minimum value.</p>
+</ng-template>
+
 <ng-template type="what-are-sigops">
   <p>A "sigop" is a way of accounting for the cost of "signature operations" in Bitcoin script, like <code>OP_CHECKSIG</code>, <code>OP_CHECKSIGVERIFY</code>, <code>OP_CHECKMULTISIG</code> and <code>OP_CHECKMULTISIGVERIFY</code></p>
   <p>These signature operations incur different costs depending on whether they are single or multi-sig operations, and on where they appear in a Bitcoin transaction.</p>
