@@ -344,6 +344,23 @@
                   </ng-template>
                   <div>
                     <app-address-labels [vout]="vout" [channel]="tx._channels && tx._channels.outputs[vindex] ? tx._channels.outputs[vindex] : null"></app-address-labels>
+                    @if (keyExposureBadges?.[vindex]; as badge) {
+                      <ng-template #exposureTip>
+                        {{ badge.reason }}
+                        @if (badge.height != null) {
+                          <span class="d-block" i18n="Exposure snapshot height@@pubkey.transaction-height">As of block {{ badge.height | number }}</span>
+                        }
+                      </ng-template>
+                      <span class="badge rounded-pill me-1" [style.background-color]="keyExposureColors[badge.category]"
+                        [class.text-black]="badge.category !== 'reuse'" [class.text-white]="badge.category === 'reuse'" tabindex="0"
+                        [ngbTooltip]="exposureTip" placement="bottom" triggers="hover focus" container="body">
+                        @if (badge.category === 'post-quantum') {
+                          <ng-container i18n="@@pubkey.address-post-quantum">Post-quantum lock</ng-container>
+                        } @else {
+                          <ng-container i18n="key-exposure.key-exposed|Output exposure badge">Key exposed</ng-container>
+                        }
+                      </span>
+                    }
                   </div>
                   <ng-template #scriptpubkey_type>
                     <ng-template [ngIf]="vout.pegout" [ngIfElse]="defaultscriptpubkey_type">

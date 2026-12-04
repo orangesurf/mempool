@@ -1,6 +1,17 @@
 export type KeyExposureHashCategory = 'p2pkh' | 'p2wpkh' | 'p2sh' | 'p2wsh';
 export type KeyExposureCategory = 'p2pk' | 'p2ms' | 'p2tr' | KeyExposureHashCategory;
 
+interface KeyExposureScript {
+  state: 'exposed' | 'hidden' | 'post-quantum' | 'unknown' | 'unclassified';
+  reason: 'key-in-output' | 'spent' | 'cross-type' | 'other-script' | null;
+  category: KeyExposureCategory | null;
+}
+
+export interface KeyExposureScripts {
+  height: number;
+  results: KeyExposureScript[];
+}
+
 interface KeyExposureAmount<Key extends KeyExposureCategory> {
   key: Key;
   value: number;

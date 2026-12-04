@@ -10,7 +10,7 @@ import { StorageService } from '@app/services/storage.service';
 import { WebsocketResponse } from '@interfaces/websocket.interface';
 import { TxAuditStatus } from '@components/transaction/transaction.component';
 import { MinersService } from '@app/services/miners.service';
-import type { KeyExposureHistory, KeyExposureP2pkOutput, KeyExposureP2pkOutputs, KeyExposureSummary } from '@interfaces/key-exposure.interface';
+import type { KeyExposureHistory, KeyExposureP2pkOutput, KeyExposureP2pkOutputs, KeyExposureScripts, KeyExposureSummary } from '@interfaces/key-exposure.interface';
 
 @Injectable({
   providedIn: 'root'
@@ -85,6 +85,10 @@ export class ApiService {
 
   getKeyExposureSummary$(): Observable<KeyExposureSummary> {
     return this.httpClient.get<KeyExposureSummary>(this.apiBaseUrl + '/api/v1/key-exposure/summary');
+  }
+
+  getKeyExposureScripts$(scripts: string[]): Observable<KeyExposureScripts> {
+    return this.httpClient.post<KeyExposureScripts>(this.apiBaseUrl + '/api/v1/key-exposure/scripts', { scripts });
   }
 
   getKeyExposureHistory$(): Observable<KeyExposureHistory> {
