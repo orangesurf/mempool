@@ -2,8 +2,9 @@ import { Component, OnInit, OnDestroy, HostListener, ElementRef, NgZone } from '
 import { UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
 import { ActivatedRoute, ParamMap } from '@angular/router';
 import { ElectrsApiService } from '@app/services/electrs-api.service';
-import { switchMap, filter, catchError, map, tap } from 'rxjs/operators';
+import { switchMap, filter, catchError, map, tap, startWith } from 'rxjs/operators';
 import { Address, ChainStats, Transaction, Utxo, Vin } from '@interfaces/electrs.interface';
+import type { KeyExposureAddress } from '@interfaces/key-exposure.interface';
 import { WebsocketService } from '@app/services/websocket.service';
 import { StateService } from '@app/services/state.service';
 import { AudioService } from '@app/services/audio.service';
@@ -15,6 +16,8 @@ import { AddressInformation } from '@interfaces/node-api.interface';
 import { AddressTypeInfo } from '@app/shared/address-utils';
 import { AddressBlockGroup, buildAddressBlockGroups } from '@components/address-blocks/address-blocks.utils';
 import { extractTapLeaves, fillTapTree, convertTextToBuffer, PsbtKeyValue } from '@app/shared/transaction.utils';
+import { keyExposureColors } from '@app/app.constants';
+import { addressBalance, addressExposure, relatedAddressLabels } from './key-exposure-address';
 
 class AddressStats implements ChainStats {
   address: string;
@@ -168,6 +171,9 @@ export class AddressComponent implements OnInit, OnDestroy {
   };
   chainStats: AddressStats;
   mempoolStats: AddressStats;
+  readonly keyExposureColors = keyExposureColors;
+  readonly addressExposure = addressExposure;
+  keyExposureAddress$: Observable<{ lookup: KeyExposureAddress; related: { address: string; label: string; balance$: Observable<number | null> }[] } | null>;
 
   exampleChannel?: any;
 
@@ -218,6 +224,22 @@ export class AddressComponent implements OnInit, OnDestroy {
       );
 
     this.updateAccelerationSubscription();
+
+    this.keyExposureAddress$ = this.route.paramMap.pipe(
+      switchMap(params => this.stateService.env.EXPOSED_PUBLIC_KEY_ENABLED && this.stateService.isMainnet() && params.get('id')
+        ? this.apiService.getKeyExposureAddress$(params.get('id')).pipe(
+          map(lookup => ({
+            lookup,
+            related: (lookup.related ?? []).map(({ kind, address }) => ({
+              address,
+              label: relatedAddressLabels[kind],
+              balance$: this.electrsApiService.getAddress$(address).pipe(map(addressBalance), catchError(() => of(null))),
+            })),
+          })),
+          catchError(() => of(null)),
+          startWith(null),
+        ) : of(null)),
+    );
 
     this.mainSubscription = this.route.paramMap
       .pipe(

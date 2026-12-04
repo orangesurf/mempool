@@ -12,6 +12,17 @@ export interface KeyExposureScripts {
   results: KeyExposureScript[];
 }
 
+export interface KeyExposureRelatedAddress {
+  kind: 'p2pkh-compressed' | 'p2pkh-uncompressed' | 'p2wpkh' | 'p2sh-p2wpkh';
+  address: string;
+}
+
+export interface KeyExposureAddress extends KeyExposureScript {
+  height: number;
+  related?: KeyExposureRelatedAddress[];
+  p2pk?: { outputs: number; index: number } | null;
+}
+
 interface KeyExposureAmount<Key extends KeyExposureCategory> {
   key: Key;
   value: number;
